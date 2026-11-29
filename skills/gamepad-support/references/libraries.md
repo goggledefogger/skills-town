@@ -1,46 +1,64 @@
 # Minimalist Open-Source Gamepad Libraries
 
-Pick the lightest tool that actually saves work. When the built-in API is already clean (e.g. a single-player web canvas/Three.js app with a `requestAnimationFrame` loop, or a game engine with its own input mapper), prefer zero dependencies over adding a wrapper.
+Pick the lightest tool that actually saves work. When the platform's own API is already clean, prefer zero dependencies over a wrapper. Licenses and activity were checked 2026-11. Re-check before recommending, because small libraries go quiet.
 
 ## Web (JavaScript / TypeScript)
 
 | Need | Pick | License & notes |
 | --- | --- | --- |
-| Single-player 3D/2D loop, fixed controls | **Native W3C Gamepad API** (`navigator.getGamepads()`) | Built-in, 0 KB. Pair with ~120 lines of deadzone, curve, and non-standard HID fallback logic (see `cross-platform-quirks.md`). |
-| Modern TS game loop, multiplayer slots, runtime rebinding | **`@nkzw/joymap`** (`npm i @nkzw/joymap`) | MIT. Deterministic per-frame polling (`poll()`), `isJustPressed`, slot tracking, rebinding, deadzones, rumble. |
-| Three.js / Babylon.js / WebXR + standard pads | **`gamepad-wrapper`** (`npm i gamepad-wrapper`) | MIT. Tiny per-frame `update()` wrapper supporting both `standard` and `xr-standard` mappings with `BUTTONS`/`AXES` enums. |
-| Event-driven web UI / no render loop | **`joypad.js`** or **`@flyskypie/joypad-ts`** / **`gamecontroller.js`** | MIT, <6 KB, zero deps. Emits connect, button press, and axis events so standard web apps do not need a manual `rAF` loop. |
-| React apps | **`react-ts-gamepads`** (`npm i react-ts-gamepads`) | MIT. Typed `useGamepads` hook and `<GamepadsProvider>` context. |
-| Button prompt icons (Xbox / PS / Nintendo) | **Kenney Input Prompts** (CC0) or minimal inline SVG glyphs | CC0 / custom SVG. Keep glyphs crisp and matched to the active controller family. |
+| A loop already exists, fixed controls | **Native [W3C Gamepad API](https://w3c.github.io/gamepad/)** (`navigator.getGamepads()`) | Built-in, 0 KB. Pair with the deadzone, fallback, and family helpers in `cross-platform-quirks.md`. |
+| Local multiplayer, runtime rebinding, press/release transitions, rumble | **[Joymap](https://github.com/nkzw-tech/joymap)** (`npm i @nkzw/joymap`) | MIT, TypeScript, maintained (released 2026-11). Poll it in your loop (`poll()`), or with no loop use `onPoll` + `start()`. Per-player controllers, thresholds, deadzones, hysteresis. |
+| Three.js / Babylon.js / WebXR | **[gamepad-wrapper](https://github.com/felixtrz/gamepad-wrapper)** (`npm i gamepad-wrapper`) | MIT, tiny. Per-frame `update()` with `standard` and `xr-standard` button and axis enums. Quiet since 2024. |
+| Event-driven UI, no loop, simplest possible | **[joypad.js](https://github.com/ArunMichaelDsouza/joypad.js)** | MIT, zero deps, connect/press/axis events. Last release 2023, so prefer Joymap for anything new that may grow. |
+| React | **[react-ts-gamepads](https://github.com/nogiszd/react-ts-gamepads)** (`npm i react-ts-gamepads`) | MIT. Typed `useGamepads` hook and provider. Keep game-loop logic out of React state, which re-renders too often for per-frame input. |
+| Button prompt art (Xbox / PlayStation / Nintendo / keyboard) | **[Kenney Input Prompts](https://kenney.nl/assets/input-prompts)** | CC0. Or draw a few inline SVG glyphs. Match the active family and the Button style setting. |
 
-## Desktop & Native
+Mobile web: iOS Safari and Android Chrome support the Gamepad API, so the web picks above work there too.
 
-### Cross-language mapping standard
-- **`SDL_GameControllerDB`** (`mdqinc/SDL_GameControllerDB`, zlib): community plain-text database (`gamecontrollerdb.txt`) mapping thousands of USB and Bluetooth controllers across Windows, macOS, Linux, and Android to a consistent Xbox-style layout. Most strong native libraries bundle or load it directly.
+## Cross-language mapping standard
+
+- **[SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB)** (zlib): a community text database (`gamecontrollerdb.txt`) mapping thousands of USB and Bluetooth controllers on Windows, macOS, Linux, and Android to one Xbox-style layout. SDL, GLFW, gilrs, Godot, raylib, and Ebitengine load or bundle it.
+
+## Native and desktop
 
 ### Rust
-- **`gilrs`** (MIT / Apache-2.0): lightweight, gamepad-only crate covering Linux/BSD (`evdev`), Windows, macOS, and Wasm. Hotplugging, rumble, and built-in `SDL_GameControllerDB` mappings without pulling in a full engine.
+- **[gilrs](https://gitlab.com/gilrs-project/gilrs)** (MIT / Apache-2.0): gamepad-only crate for Linux/BSD, Windows, macOS, and Wasm, with hotplug and SDL_GameControllerDB mappings. Rumble works on Linux and Windows, not macOS. Bevy uses it.
 
 ### Python
-- **`PySDL3` / `PySDL2`** (zlib / public domain): lean bindings to SDL's Gamepad API with full `SDL_GameControllerDB` support.
-- **`pygame.joystick`** (LGPL): dependable SDL-backed controller + rumble support; `pygame.joystick.init()` works without opening a window on desktop, though headless servers/Pis may need `SDL_VIDEODRIVER=dummy`.
-- **`pyglet.input`** (BSD): clean `ControllerManager` with normalized names and hotplugging.
-- *Avoid `inputs` for modern multi-controller apps:* pure-Python and minimal, but commonly misses modern PlayStation/Switch/Bluetooth pads.
+- **[PySDL3](https://github.com/Aermoss/PySDL3)** (MIT) or **[PySDL2](https://github.com/py-sdl/py-sdl2)** (public domain): bindings to SDL's gamepad API with full SDL_GameControllerDB support. PySDL3 is still in beta.
+- **[pygame-ce](https://github.com/pygame-community/pygame-ce)** (LGPL): use `pygame._sdl2.controller` for standard-layout gamepads and rumble. Plain `pygame.joystick` gives raw joystick indices with no standard layout. Events need the display started, so set `SDL_VIDEODRIVER=dummy` when headless.
+- **[pyglet](https://github.com/pyglet/pyglet)** `pyglet.input` (BSD): `ControllerManager` with standard names and hotplug.
+- Avoid `inputs` for modern apps. It often misses PlayStation, Switch, and Bluetooth pads.
 
 ### C / C++
-- **`minigamepad`** (`ColleagueRiley/minigamepad`, zlib): single-header pure C (XInput, DirectInput, `evdev`, IOKit, Wasm) for tiny footprints.
-- **`GLFW`** (zlib): if already used for windowing, its gamepad API natively parses `SDL_GameControllerDB` strings (note: no built-in rumble).
-- **`SDL3` / `SDL2`** (`SDL_INIT_GAMEPAD`, zlib): the gold standard when broad Bluetooth/USB hardware compatibility, rumble, gyro, LEDs, and touchpads matter.
+- **[SDL3](https://wiki.libsdl.org/SDL3/CategoryGamepad)** (`SDL_INIT_GAMEPAD`, zlib), or SDL2 (`SDL_INIT_GAMECONTROLLER`): the strongest choice when broad hardware, rumble, gyro, LEDs, touchpads, and button labels matter. SDL3 also reports the controller type and per-button labels.
+- **[GLFW](https://www.glfw.org/docs/latest/input_guide.html)** (zlib): if it already does your windowing, its gamepad API reads SDL_GameControllerDB mappings. No rumble.
+- **[minigamepad](https://github.com/ColleagueRiley/minigamepad)** (zlib): single-header C (XInput, DirectInput, evdev, IOKit, Wasm) for tiny builds. Young and small, so test your target pads.
+- **raylib** has built-in gamepad support with SDL_GameControllerDB mappings.
 
-### Game engines & desktop shells
-- **Godot:** built-in `InputMap` (supports action remapping, deadzones, and joypad hotplug out of the box; bundles `SDL_GameControllerDB`).
-- **Unity:** built-in **Input System** package (action maps, control schemes, automatic device switching, rebinding API).
-- **Unreal:** built-in **Enhanced Input** plugin.
-- **Electron / Tauri:** uses the browser's Gamepad API inside the renderer/webview; verify the window has focus and check `Permissions-Policy` if loading inside iframes.
+### Platform APIs (no library needed)
+- **Swift (iOS, iPadOS, macOS, tvOS):** Apple's [GameController framework](https://developer.apple.com/documentation/gamecontroller) (`GCController`), with Xbox, PlayStation, and MFi support, glyph names (`sfSymbolsName`), and haptics.
+- **Android (Kotlin/Java):** [`InputDevice` and `KeyEvent`/`MotionEvent`](https://developer.android.com/develop/ui/views/touch-and-input/game-controllers).
+- **Windows (C++/C#):** [XInput](https://learn.microsoft.com/en-us/windows/win32/xinput/getting-started-with-xinput) for Xbox-style pads, or GameInput on newer SDKs. Use SDL for PlayStation and Nintendo pads.
+
+### Other languages and frameworks
+- **Flutter:** [`gamepads`](https://pub.dev/packages/gamepads) (flame-engine, MIT).
+- **Go:** [Ebitengine](https://ebitengine.org) has built-in gamepad support with a standard layout.
+- **C# / .NET:** [MonoGame](https://monogame.net) `GamePad`, [SDL3-CS](https://github.com/flibitijibibo/SDL3-CS) bindings, or [Silk.NET](https://github.com/dotnet/Silk.NET) input.
+- **Java:** libGDX [gdx-controllers](https://github.com/libgdx/gdx-controllers).
+- **Lua:** LÖVE has built-in gamepad support with SDL_GameControllerDB.
+- **React Native:** no library we would vouch for. Bridge to the platform API above (GameController on iOS, InputDevice on Android).
+
+### Game engines and desktop shells
+- **Godot:** built-in [`InputMap`](https://docs.godotengine.org/en/stable/tutorials/inputs/controllers_gamepads_joysticks.html) with action remapping, deadzones, and hotplug, and it bundles SDL_GameControllerDB.
+- **Unity:** the [Input System](https://docs.unity3d.com/Packages/com.unity.inputsystem@latest) package (action maps, control schemes, device switching, rebinding UI).
+- **Unreal:** the [Enhanced Input](https://dev.epicgames.com/documentation/en-us/unreal-engine/enhanced-input-in-unreal-engine) plugin.
+- **Electron / Tauri:** the Gamepad API inside the renderer or webview (see "Desktop shells" in `cross-platform-quirks.md`, including the Tauri-on-Linux fallback to gilrs).
 
 ## Selection rule of thumb
 
-1. Already in Godot, Unity, or Unreal? Use the engine's built-in input system.
-2. Simple single-player web app with an animation loop? Native Gamepad API with the cross-platform helpers in `cross-platform-quirks.md`.
-3. Web app needing rebinding, local multiplayer, or no render loop? Pick one minimalist library (`@nkzw/joymap`, `gamepad-wrapper`, or `@flyskypie/joypad-ts`).
-4. Native desktop app? Pick a library backed by `SDL_GameControllerDB` (`gilrs`, `SDL3`, `PySDL3`, `GLFW`).
+1. In Godot, Unity, or Unreal? Use the engine's input system.
+2. A native platform app (Swift, Android)? Use the platform API.
+3. A web app with a loop and fixed controls? The native Gamepad API plus the helpers in `cross-platform-quirks.md`.
+4. A web app needing rebinding, local multiplayer, or no loop? One library, usually Joymap.
+5. A native desktop app? A library backed by SDL_GameControllerDB (SDL3, gilrs, PySDL3, GLFW).

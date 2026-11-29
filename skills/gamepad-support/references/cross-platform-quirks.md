@@ -1,49 +1,85 @@
 # Cross-Platform & Cross-Browser Gamepad Quirks
 
-Hardware and OS drivers do not agree on axis indices, resting values, or connect events. Handle these up front so controllers work cleanly over both USB and Bluetooth on macOS, Windows, and Linux.
+Hardware, drivers, and browsers disagree on axis indices, resting values, and connect events. Handle these up front so controllers work over USB and Bluetooth on macOS, Windows, Linux, and mobile.
 
-## 1. W3C Standard Mapping (`pad.mapping === 'standard'`)
+## 1. W3C standard mapping (`pad.mapping === 'standard'`)
 
-Most modern browsers (Chrome, Edge, Safari, and Firefox on common pads) expose the standard 16-button / 4-axis layout:
+Chrome, Edge, Safari, and Firefox expose the [standard layout](https://w3c.github.io/gamepad/#remapping) for most common pads:
 
 - **Axes:** `[0]` Left X (`-1` left .. `+1` right), `[1]` Left Y (`-1` up .. `+1` down), `[2]` Right X, `[3]` Right Y
-- **Buttons:**
-  - `0` Bottom face (`A` / `✕`) · `1` Right face (`B` / `○`) · `2` Left face (`X` / `□`) · `3` Top face (`Y` / `△`)
+- **Buttons (17):**
+  - `0` Bottom face (`A` / `✕` / Nintendo `B`) · `1` Right face (`B` / `○` / Nintendo `A`) · `2` Left face (`X` / `□` / Nintendo `Y`) · `3` Top face (`Y` / `△` / Nintendo `X`)
   - `4` LB / L1 · `5` RB / R1 · `6` LT / L2 (analog `.value` `0..1`) · `7` RT / R2 (analog `.value` `0..1`)
   - `8` Back / Share / Select · `9` Start / Options / Menu
-  - `10` L3 (left stick click) · `11` R3 (right stick click)
-  - `12` D-pad Up · `13` D-pad Down · `14` D-pad Left · `15` D-pad Right
+  - `10` L3 · `11` R3
+  - `12` D-pad Up · `13` Down · `14` Left · `15` Right
+  - `16` Home / Guide / PS
+- Some pads report more (Chrome can add a DualSense touchpad button at `17`). Never assume a fixed length, and guard every index read.
 
-## 2. Browser wake-up & permissions
+## 2. Reading pads on the web
 
-- **Press to wake:** Browsers hide connected controllers until the user presses a button or moves an axis while the tab is focused (anti-fingerprinting rule). Always poll `navigator.getGamepads()` inside the tick loop as well as listening for `gamepadconnected` / `gamepaddisconnected`, because a pad already plugged in before page load may appear on poll without re-firing connect.
-- **Secure context / iframe:** Modern browsers restrict the Gamepad API in cross-origin iframes unless `allow="gamepad"` and `Permissions-Policy: gamepad=*` are set.
-- **Audio autoplay:** On web, unlock/resume `AudioContext` or `<audio>` on the first edge-triggered button press, just like a pointer click.
+- **Re-read every frame.** Call `navigator.getGamepads()` at the top of each frame and never keep a `Gamepad` object between frames. Chrome returns frozen snapshots, Firefox returns live objects, so code that caches the object works in Firefox and freezes in Chrome.
+- **Press to wake.** Browsers hide connected pads until the user presses a button or moves a stick while the page is focused (a fingerprinting protection). `gamepadconnected` then fires. Poll as well as listening, since some browsers are late or inconsistent with the event.
+- **Secure context.** The Gamepad API only works on HTTPS or `localhost`. Testing on a phone or TV over `http://192.168.x.x` silently finds no pads. Use a tunnel or local HTTPS.
+- **Iframes.** Gamepad access is allowed for the page's own origin by default. A cross-origin iframe needs `allow="gamepad"` on the `<iframe>`. A `Permissions-Policy` header only matters if the site already restricts `gamepad`.
+- **Audio.** Unlock or resume `AudioContext` on the first edge-triggered button press, the same as a click.
+- **Mobile web.** iOS Safari and Android Chrome support the Gamepad API with common Bluetooth pads (Xbox, DualSense, MFi).
 
-## 3. Non-standard HID / Bluetooth fallbacks
+## 3. Desktop shells
 
-When `pad.mapping !== 'standard'`, capture `restAxes = Array.from(pad.axes)` on connect and apply safe fallbacks:
+- **Electron:** Chromium renderer, so everything above applies. Input only arrives while the window is focused.
+- **Tauri:** WebView2 on Windows and WKWebView on macOS support the Gamepad API. WebKitGTK on Linux depends on how it was built and may expose no pads. Check on the target distro, and if it fails, read input in the Rust core with [`gilrs`](https://gitlab.com/gilrs-project/gilrs) and send events to the webview.
 
-- **Linux / Firefox Xbox pads:** triggers often live on `axes[2]` and `axes[5]` resting at `-1` (`-1` released .. `+1` full press), shifting the right stick to `axes[3]` and `axes[4]`. Detect via `restAxes[2] < -0.75 && restAxes[5] < -0.75` and normalize triggers as `clamp((ax + 1) * 0.5, 0, 1)`.
-- **macOS / Firefox DualShock / DualSense:** triggers often rest at `-1` on `axes[4]` and `axes[5]`, with right stick on `axes[2]` and `axes[3]`. Detect via `restAxes[4] < -0.75 && restAxes[5] < -0.75`.
-- **Hat-switch D-pads:** when `buttons[12..15]` stay false on a non-standard pad:
-  - 2-axis D-pad on `axes[6]` (X) and `axes[7]` (Y) if both rest near `0`
-  - Single-axis HID hat switch on `axes[9]` (macOS/Chrome): `-1` up, `-0.43` right, `+0.14` down, `+0.71` left, `>1.2` centered
+## 4. Non-standard HID and Bluetooth fallbacks
 
-## 4. Selecting the active controller
+When `pad.mapping !== 'standard'`:
 
-- Filter `navigator.getGamepads()` for non-null entries with `g.connected && g.axes.length >= 2`.
-- Prefer pads with `mapping === 'standard'` when multiple devices report (some virtual HID devices, RGB keyboards, or foot pedals show up as unmapped joysticks).
-- Break ties by highest `timestamp` so the controller the user actually touched wins.
+- **Triggers resting at `-1`.** Common on Linux and in Firefox: Xbox pads may put triggers on `axes[2]` and `axes[5]` (right stick on `axes[3]`/`axes[4]`), DualShock/DualSense may use `axes[4]`/`axes[5]`. Do not trust rest values captured at connect: `gamepadconnected` fires on the first input, which may be the trigger press itself, and Linux axes often read `0` until first moved. Treat an axis as a `-1..1` trigger only after it has been seen below `-0.5`, then normalize with `clamp((ax + 1) / 2, 0, 1)`.
+- **Hat-switch D-pads.** When `buttons[12..15]` never change:
+  - Two-axis D-pad on `axes[6]` (X) and `axes[7]` (Y) when both rest near `0`
+  - Single-axis hat (often `axes[9]` in Chrome on macOS): 8 positions in steps of 2/7, clockwise from up. Out of range means centered.
 
-## 5. Controller family detection (for button glyphs)
+```js
+function hat(v) {
+  if (!(v >= -1.05 && v <= 1.05)) return null; // centered (often ~1.29)
+  return ['up', 'up-right', 'right', 'down-right', 'down', 'down-left', 'left', 'up-left'][Math.round((v + 1) * 3.5) % 8];
+}
+```
 
-Inspect `pad.id.toLowerCase()`:
-- **PlayStation (`✕ ○ □ △`):** matches `dualshock|dualsense|playstation|054c|^wireless controller` (and does NOT match `xbox|045e`)
-- **Nintendo (`B/A/Y/X` or `A/B/X/Y` with layout note):** matches `nintendo|pro controller|joy-con|057e`
-- **Xbox / default (`A B X Y`):** everything else
+- **Bluetooth sleep and reconnect.** Pads sleep after idle and fire a disconnect, and they often return on a different index. Match a returning pad by `id` plus its last index, never by index alone, and re-show the connect toast.
 
-## 6. Analog feel: deadzone, curve, smoothing
+## 5. Selecting the active controller
+
+- Keep non-null entries with `g.connected && g.axes.length >= 2`.
+- Prefer `mapping === 'standard'`. Some keyboards, pedals, and virtual devices show up as unmapped joysticks.
+- Break ties by the highest `timestamp`, so the pad the user actually touched wins. This also handles duplicate pads (see Steam Input).
+
+## 6. Controller family detection (for glyphs)
+
+Parse the vendor ID instead of matching words anywhere in the name. Chrome writes `… (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)`, Firefox and Safari often write `054c-0ce6-Name`. Some pads report no vendor at all (XInput pads in Chrome on Windows), so fall back to the name.
+
+```js
+const FAMILY = { '054c': 'playstation', '057e': 'nintendo', '045e': 'xbox' };
+function family(id) {
+  const m = id.match(/Vendor:\s*([0-9a-f]{4})/i) || id.match(/^([0-9a-f]{4})-[0-9a-f]{4}-/i);
+  if (m && FAMILY[m[1].toLowerCase()]) return FAMILY[m[1].toLowerCase()];
+  if (/dualsense|dualshock|playstation/i.test(id)) return 'playstation';
+  if (/pro controller|joy-con|nintendo/i.test(id)) return 'nintendo';
+  return 'xbox'; // third-party (8BitDo 2dc8, Hori 0f0d, PowerA 20d6), Steam virtual pads, unknown
+}
+```
+
+Pair this with a manual **Button style** setting, since third-party pads and Steam Input usually report as Xbox. On native SDL3, `SDL_GetGamepadType` answers this directly.
+
+## 7. Steam Input
+
+When Steam is running, it can sit between the pad and your app:
+
+- **Duplicate pads:** a virtual Xbox pad may appear beside the physical one, so one press arrives twice. Use one active pad (section 5) unless the app supports local multiplayer, and then let players join by pressing a button rather than by counting pads.
+- **Mouse emulation:** Steam's desktop layout can turn the stick into a mouse and buttons into keys while the app also reads the pad. Tell users to turn Steam Input off for the app, or ship a Steam Input config for a Steam release.
+- **Wrong family:** pads routed through Steam report as Xbox, so the Button style setting matters.
+
+## 8. Analog feel: deadzone, curve, smoothing
 
 ```js
 function shapeStick(rawX, rawY, deadzone = 0.15, exponent = 1.35) {
@@ -52,29 +88,42 @@ function shapeStick(rawX, rawY, deadzone = 0.15, exponent = 1.35) {
   const mag = Math.hypot(x, y);
   if (mag < deadzone) return [0, 0, false];
   const lin = Math.min(1, (mag - deadzone) / (1 - deadzone));
-  const curved = Math.pow(lin, exponent);
-  const scale = curved / mag;
+  const scale = Math.pow(lin, exponent) / mag;
   return [x * scale, y * scale, true];
 }
 ```
 
-- **Use a radial deadzone** (not per-axis), so diagonal movement feels smooth without snapping to cardinal axes.
-- **Smooth velocity frame-rate-independently:** `v += (target - v) * (1 - Math.exp(-dt * responsiveness))` (typical `responsiveness`: `6` for gliding camera, `9–11` for crisp first-person movement/look).
-- **Clamp `dt`** (e.g. `Math.min(dt, 0.05)`) so tab switches do not launch the camera across the map.
+- **Radial deadzone** (not per-axis), so diagonals stay smooth. Worn sticks drift, so make the deadzone a setting.
+- **Triggers as buttons:** use a threshold with hysteresis (press above `0.5`, release below `0.4`) rather than `.pressed`, whose threshold varies by browser.
+- **Smoothing:** `v += (target - v) * (1 - Math.exp(-dt * k))`, with `k` about `6` for a gliding camera and `9–11` for crisp movement. Smoothing adds lag: keep it light for aim and look, and never smooth menu navigation.
+- **Clamp `dt`** (for example `Math.min(dt, 0.05)`) so a tab switch does not fling the camera.
 
-## 7. Focus loss, disconnect, and camera coexistence
+## 9. Focus loss and coexistence
 
-- Reset velocities, look inertia, and held button arrays on `blur`, `visibilitychange` (when hidden), and `gamepaddisconnected`.
-- In Three.js with `OrbitControls`, if the right stick pitches the camera above the horizon, ensure `controls.maxPolarAngle` does not snap the camera back down on the next `controls.update()`.
-- On first stick/trigger movement, cleanly cancel any running intro tour or fly-to tween so the controller takes over immediately without fighting the animation.
+- Reset velocities, look inertia, and held-button state on `blur`, on `visibilitychange` when hidden, and on `gamepaddisconnected`.
+- When controller input arrives, cancel any running automated camera move or tween so the two do not fight.
+- If a camera library clamps angles (for example `OrbitControls.maxPolarAngle` in Three.js), apply stick input within those limits so the next `update()` does not snap it back.
 
-## 8. Automated testing without physical hardware
+## 10. Testing without hardware (web)
 
-For browser apps, verify your full controller pipeline in Playwright or a unit test by overriding `navigator.getGamepads`:
+Override `navigator.getGamepads` in a unit test or with Playwright's `addInitScript`:
 
-1. Inject a mock gamepad object (`connected: true`, `mapping: 'standard'`, 4 axes, 16 buttons, increasing `timestamp`).
-2. Dispatch `new Event('gamepadconnected')` or tick a few frames and assert the connected toast and controller HUD legend appear.
-3. Set `buttons[2].pressed = true` for one frame (then `false`) and assert Invert Y toggles once (edge-triggered) and persists in `localStorage`.
-4. Push `axes[0..3]` past deadzone for several frames and assert camera/player position and yaw/pitch move in the expected direction (and flip pitch when Invert Y is on).
-5. Test a second mock pad with `mapping: ''` and `axes: [0, 0, -1, 0, 0, -1]` to prove non-standard trigger calibration reads `0` at rest and `1` when pressed.
-6. Clear the mock pad, dispatch `gamepaddisconnected` (and test `window.dispatchEvent(new Event('blur'))`), and assert velocity zeroes and keyboard hints return.
+```js
+const mock = {
+  id: 'Mock (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)', index: 0, connected: true, mapping: 'standard',
+  timestamp: 1, axes: [0, 0, 0, 0],
+  buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
+};
+navigator.getGamepads = () => [mock, null, null, null];
+const ev = new Event('gamepadconnected');
+Object.defineProperty(ev, 'gamepad', { value: mock }); // GamepadEvent rejects plain objects
+window.dispatchEvent(ev);
+```
+
+Then, bumping `mock.timestamp` each frame:
+
+1. Assert the connect toast appears and the prompts switch to the right family (PlayStation for the mock above).
+2. Press a mapped toggle for one frame, then release, and assert it fires once and its setting persists.
+3. Push `axes[0..3]` past the deadzone for several frames and assert movement in the expected direction, and none inside the deadzone.
+4. Swap in a pad with `mapping: ''` and `axes: [0, 0, -1, 0, 0, -1]`, and assert the triggers read `0` at rest and `1` at `+1`. Add a hat value of `0.142` and assert D-pad down.
+5. Clear the pad, dispatch `gamepaddisconnected` and a window `blur`, and assert motion stops and keyboard hints return.
