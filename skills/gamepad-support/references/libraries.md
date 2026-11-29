@@ -11,7 +11,7 @@ Pick the lightest tool that actually saves work. When the platform's own API is 
 | Three.js / Babylon.js / WebXR | **[gamepad-wrapper](https://github.com/felixtrz/gamepad-wrapper)** (`npm i gamepad-wrapper`) | MIT, tiny. Per-frame `update()` with `standard` and `xr-standard` button and axis enums. Quiet since 2024. |
 | Event-driven UI, no loop, simplest possible | **[joypad.js](https://github.com/ArunMichaelDsouza/joypad.js)** | MIT, zero deps, connect/press/axis events. Last release 2023, so prefer Joymap for anything new that may grow. |
 | React | **[react-ts-gamepads](https://github.com/nogiszd/react-ts-gamepads)** (`npm i react-ts-gamepads`) | MIT. Typed `useGamepads` hook and provider. Keep game-loop logic out of React state, which re-renders too often for per-frame input. |
-| Button prompt art (Xbox / PlayStation / Nintendo / keyboard) | **[Kenney Input Prompts](https://kenney.nl/assets/input-prompts)** | CC0. Or draw a few inline SVG glyphs. Match the active family and the Button style setting. |
+| Button prompt art (generic pads, keyboard and mouse, Steam Deck, Steam Controller, Xbox, PlayStation, Nintendo, touch) | **[Kenney Input Prompts](https://kenney.nl/assets/input-prompts)** | CC0. Or draw a few inline SVG glyphs. Match the active family and the Button style setting, and use the generic set for a pad you cannot name. |
 
 Mobile web: iOS Safari and Android Chrome support the Gamepad API, so the web picks above work there too.
 
