@@ -1,13 +1,16 @@
 ---
 name: scrappy-video-understanding
 description: "Understand any video or link (YouTube, Google Drive, Twitter/X, TikTok, Loom, Vimeo, direct URLs, or local files) using scrappy, progressive passes: fast metadata probe, instant subtitle harvesting, keyframe scene-change extraction, contact sheet storyboard generation, and audio speech transcription. Use when the user provides a video URL, drops a media file, or asks to understand/summarize/extract frames from a video."
+allowed-tools: [Read, Bash]
 ---
 
 # Scrappy Video Understanding
 
 A versatile, progressive multi-pass video analyzer designed to make sense of any video or media link without brittle dependencies or heavy GPU infrastructure.
 
-Built on [yt-dlp](https://github.com/yt-dlp/yt-dlp) (Unlicense) for streaming media and instant subtitle harvesting, [ffmpeg / ffprobe](https://ffmpeg.org) (LGPL/GPL) for frame grabbing and audio processing, and [whisper-ctranslate2](https://github.com/Softcatala/whisper-ctranslate2) (MIT) for optional local speech-to-text.
+Built on [yt-dlp](https://github.com/yt-dlp/yt-dlp) (Unlicense), which reads video links and their captions, and [PySceneDetect](https://github.com/Breakthrough/PySceneDetect) (BSD-3-Clause), which finds scene changes when ffmpeg alone finds too few. It needs [ffmpeg](https://ffmpeg.org) and [uv](https://docs.astral.sh/uv/) on the computer. The Astrolabe Store adds both if they are missing, and anywhere else `--check` says what is missing and how to add it.
+
+The script does not turn speech into text itself. When a video has no captions it saves the audio, and the assistant either runs a local Whisper that is already installed (for example [whisper-ctranslate2](https://github.com/Softcatala/whisper-ctranslate2)) or asks before sending the audio to a cloud model.
 
 ## Inputs Supported
 
@@ -25,7 +28,7 @@ Built on [yt-dlp](https://github.com/yt-dlp/yt-dlp) (Unlicense) for streaming me
 
 ## The Front-Door Intake Protocol (Primary Scenario)
 
-When the user provides a video (YouTube link, Google Drive link, Twitter/X, TikTok, Loom, Vimeo, or local file), follow this 3-step conversational pattern:
+When the user provides a video (YouTube link, Google Drive link, Twitter/X, TikTok, Loom, Vimeo, or local file), follow this conversational pattern:
 
 ### Step 0: Start From the File on Disk
 Videos live on disk and stay there. If the member mentions a video with no path or link, ask one question: where is the file? On some chat surfaces a dropped file arrives as a line "(I attached a file; it is saved at <path>)" with its size and length; use that path directly. Every local pass runs on the file in place. The script never copies a local input; only derived files go to `~/.cache/scrappy-video/<slug>/`.
@@ -75,7 +78,7 @@ The tool runs in progressive tiers from cheapest/fastest to deepest:
    - Zero video downloaded if remote.
 
 2. **Pass 2: Subtitle / Transcript Harvest**
-   - **For YouTube videos**: First leverages the public `youtube-transcript` skill (`~/.claude/skills/youtube-transcript/run.sh`). Fetches full timestamped captions in milliseconds via `youtube-transcript-api`, with automatic server-side fallback (`youtube-transcript.ai`) if the host IP is datacenter-blocked. Zero video bytes downloaded.
+   - **For YouTube videos**: If a `youtube-transcript` skill is installed, the script uses it first. That skill fetches timestamped captions via `youtube-transcript-api`, and if YouTube blocks the request it sends the video link (never the video) to the hosted service `youtube-transcript.ai`. Without that skill, captions come from `yt-dlp --skip-download`. Zero video bytes downloaded either way.
    - **For other web URLs (Twitter/X, TikTok, Loom, Vimeo)**: Extracts existing manual subtitles or auto-generated captions via `yt-dlp --skip-download` in seconds with zero video download.
    - **For local files**: Extracts embedded subtitle streams (e.g. `0:s:0`) or detects companion `.vtt` / `.srt` files.
    - Converts WebVTT / SRT timestamps into clean, readable `[MM:SS]` timestamped blocks.
@@ -87,7 +90,7 @@ The tool runs in progressive tiers from cheapest/fastest to deepest:
 
 4. **Pass 4: Audio Track Extraction & Speech Transcription**
    - Extracts 16kHz mono audio (`audio_16k.mp3`) with ffmpeg.
-   - If subtitles were unavailable and spoken speech is present, transcribes audio via local Whisper (`whisper-ctranslate2` / `mlx_whisper` / `whisper`) or multimodal audio ingestion.
+   - The script stops there. If subtitles were unavailable and there is speech, you transcribe `audio_16k.mp3` with a local Whisper already on the machine (`whisper-ctranslate2`, `mlx_whisper` or `whisper`, which `--check` reports), or ask before sending the audio to a cloud model. If neither is possible, say so plainly.
 
 5. **Pass 5: Agent Synthesis & Delivery**
    - Presents an executive summary of what happened.
