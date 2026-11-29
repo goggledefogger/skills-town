@@ -59,17 +59,18 @@ function hat(v) {
 Parse the vendor ID instead of matching words anywhere in the name. Chrome writes `… (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)`, Firefox and Safari often write `054c-0ce6-Name`. Some pads report no vendor at all (XInput pads in Chrome on Windows), so fall back to the name.
 
 ```js
-const FAMILY = { '054c': 'playstation', '057e': 'nintendo', '045e': 'xbox' };
+const FAMILY = { '054c': 'playstation', '057e': 'nintendo', '045e': 'xbox', '28de': 'steam' };
 function family(id) {
   const m = id.match(/Vendor:\s*([0-9a-f]{4})/i) || id.match(/^([0-9a-f]{4})-[0-9a-f]{4}-/i);
   if (m && FAMILY[m[1].toLowerCase()]) return FAMILY[m[1].toLowerCase()];
   if (/dualsense|dualshock|playstation/i.test(id)) return 'playstation';
   if (/pro controller|joy-con|nintendo/i.test(id)) return 'nintendo';
-  return 'xbox'; // third-party (8BitDo 2dc8, Hori 0f0d, PowerA 20d6), Steam virtual pads, unknown
+  if (/xbox|xinput/i.test(id)) return 'xbox'; // XInput pads in Chrome on Windows carry no vendor
+  return 'generic'; // most PC pads (8BitDo 2dc8, Logitech 046d, Hori 0f0d, PowerA 20d6) and anything unknown
 }
 ```
 
-Pair this with a manual **Button style** setting, since third-party pads and Steam Input usually report as Xbox. On native SDL3, `SDL_GetGamepadType` answers this directly.
+`generic` draws position prompts (a diamond with one dot filled), which are right on any pad. A pad that only says XInput may still be a third-party PC pad with other letters printed on it, so pair this with a manual **Button style** setting (Generic, Xbox, PlayStation, Nintendo, Steam). Steam Input also makes every pad report as Xbox. On native SDL3, `SDL_GetGamepadType` answers this directly, and `SDL_GAMEPAD_TYPE_STANDARD` is the generic case.
 
 ## 7. Steam Input
 
@@ -122,7 +123,7 @@ window.dispatchEvent(ev);
 
 Then, bumping `mock.timestamp` each frame:
 
-1. Assert the connect toast appears and the prompts switch to the right family (PlayStation for the mock above).
+1. Assert the connect toast appears and the prompts switch to the right family (PlayStation for the mock above). Run it again with an unknown vendor such as `2dc8` and assert generic prompts.
 2. Press a mapped toggle for one frame, then release, and assert it fires once and its setting persists.
 3. Push `axes[0..3]` past the deadzone for several frames and assert movement in the expected direction, and none inside the deadzone.
 4. Swap in a pad with `mapping: ''` and `axes: [0, 0, -1, 0, 0, -1]`, and assert the triggers read `0` at rest and `1` at `+1`. Add a hat value of `0.142` and assert D-pad down.

@@ -1,6 +1,6 @@
 ---
 name: gamepad-support
-description: Guide a developer through adding polished, cross-platform USB and Bluetooth gamepad support to any web app, desktop app, mobile app, or game. Covers control mapping UX (controller glyphs, confirm/cancel conventions, on-screen legends, toasts, rebinding, menu focus, haptics, local multiplayer), choosing between native APIs and minimalist open-source libraries, cross-OS and cross-browser hardware quirks, and verification without a controller. Use when the user asks to "add gamepad support", "add controller support", "make this work with an Xbox/PlayStation/Switch controller", "design controller controls", or presses the Gamepad support card.
+description: Guide a developer through adding polished, cross-platform USB and Bluetooth gamepad support to any web app, desktop app, mobile app, or game. Covers control mapping UX (controller glyphs, confirm/cancel conventions, on-screen legends, toasts, rebinding, menu focus, haptics, local multiplayer), choosing between native APIs and minimalist open-source libraries, cross-OS and cross-browser hardware quirks, and verification without a controller. Use when the user asks to "add gamepad support", "add controller support", "make this work with a PC gamepad, a Steam Deck, or an Xbox/PlayStation/Switch controller", "design controller controls", or presses the Gamepad support card.
 license: MIT
 allowed-tools: [Read, Write, Edit, Bash, Grep, Glob]
 ---
@@ -8,6 +8,8 @@ allowed-tools: [Read, Write, Edit, Bash, Grep, Glob]
 # Gamepad Support
 
 Add responsive, cross-platform USB and Bluetooth controller support to any app or game without breaking existing keyboard, mouse, or touch controls.
+
+This is for PC as much as for consoles. The pad in someone's hands may be a plain PC gamepad (Logitech, 8BitDo, Hori, an unbranded one), a Steam Deck or other handheld PC, a Steam Controller, an arcade stick, or an Xbox, PlayStation or Nintendo pad plugged into a computer. Design for all of them, and never assume a console pad.
 
 Work in five stages: inspect the app, agree on the control map and UX, pick the lightest right foundation, implement with the platform quirks handled, and verify.
 
@@ -35,7 +37,7 @@ Pick from these by app type. Leave a control unbound rather than inventing a use
 - **Right stick:** look, aim, orbit a camera, or scroll the focused pane
 - **Triggers (LT / RT):** analog actions (zoom, throttle/brake, fire, elevation)
 - **Bumpers (LB / RB):** previous/next tab, page, tool, or category
-- **Face buttons, by position (W3C standard mapping and SDL are positional):**
+- **Face buttons, by position (W3C standard mapping and SDL are positional).** Name them bottom, right, left and top in code and docs. The letters and shapes differ by maker, and many PC pads print their own:
   - Bottom (`A` / `✕` / Nintendo `B`): confirm or primary action
   - Right (`B` / `○` / Nintendo `A`): back or cancel
   - Left (`X` / `□` / Nintendo `Y`): secondary action
@@ -65,8 +67,8 @@ Rules for both:
 
 Design these alongside the input code, scaled to the app's weight:
 
-1. **Controller-family glyphs:** show Xbox (`A B X Y`), PlayStation (`✕ ○ □ △`), or Nintendo prompts to match the pad in the user's hands, detected from the vendor ID (see `references/cross-platform-quirks.md`). Third-party pads and Steam Input often report as Xbox, so also offer a manual **Button style** setting.
-2. **Prompts follow the last-used device:** keep keyboard/mouse hints as the default, switch the hint bar to controller prompts on controller input, and switch back on real mouse or key input. Switching only on connect leaves the wrong hints showing.
+1. **Button prompts that match the pad:** detect the maker from the vendor ID (see `references/cross-platform-quirks.md`) and show its own prompts: Xbox (`A B X Y`), PlayStation (`✕ ○ □ △`), Nintendo, or Steam Deck and Steam Controller. For every other pad, which is most PC gamepads, show **generic** prompts that mark the position (a diamond of 4 dots with one filled, plus plain names for sticks, triggers and bumpers). Generic prompts are never wrong, and Xbox letters on a pad that prints something else are. Offer a manual **Button style** setting with all of these, since third-party pads and Steam Input often report as Xbox.
+2. **Prompts follow the last-used device:** keep keyboard and mouse hints as the default and draw them with the same care as the pad prompts (key caps, mouse buttons, the scroll wheel). Switch the hint bar to controller prompts on controller input, and switch back on real mouse or key input. Switching only on connect leaves the wrong hints showing.
 3. **Status toasts:** announce connect, disconnect, and setting toggles in an `aria-live="polite"` pill or a brief HUD banner. Keep them short and do not stack them.
 4. **Settings and rebinding:**
    - Persist comfort settings immediately: stick sensitivity, deadzone, invert Y (for look or camera apps), stick swap, and vibration on/off.
@@ -108,7 +110,7 @@ Read `references/cross-platform-quirks.md` and apply every item that fits the ta
 2. **Test without a controller:**
    - Web: stub `navigator.getGamepads()` in a unit test or a headless browser run (recipe in `references/cross-platform-quirks.md`).
    - Other stacks: test the input-shaping and action-mapping functions directly with fake axis and button values.
-   - Cover: connect and family detection, prompts switching both ways, deadzone and curve, one action per press, a non-standard trigger and hat-switch pad, disconnect/blur resetting motion, and for a free camera both movement styles (same stick input with a pitched camera: the vertical component is zero in level flight and non-zero in fly where you look).
+   - Cover: connect and family detection (including an unknown PC pad getting generic prompts), prompts switching both ways, deadzone and curve, one action per press, a non-standard trigger and hat-switch pad, disconnect/blur resetting motion, and for a free camera both movement styles (same stick input with a pitched camera: the vertical component is zero in level flight and non-zero in fly where you look).
 3. **With a real controller:** a 30-second check. Pair over Bluetooth or plug in USB, press a face button to wake the API, then try the sticks, triggers, D-pad, a toggle, menu navigation, and a disconnect.
 
 ## Done

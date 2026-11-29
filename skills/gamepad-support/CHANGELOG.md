@@ -1,5 +1,8 @@
 # What changed
 
+## 1.1.2
+Now treats PC as a first-class home, not only consoles. A plain PC gamepad gets generic prompts that mark the button's position, Steam Deck and Steam Controller get their own, and keyboard and mouse hints get the same care as the pad prompts.
+
 ## 1.1.1
 Adds a picture of a controller test page the skill built, for the docs. Nothing changes in how the skill works.
 
