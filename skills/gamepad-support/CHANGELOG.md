@@ -1,5 +1,8 @@
 # What changed
 
+## 1.1.1
+Adds a picture of a controller test page the skill built, for the docs. Nothing changes in how the skill works.
+
 ## 1.1.0
 Adds guidance for apps with a free 3D camera: offer two movement styles, level flight and fly where you look, with a saved setting to switch between them.
 
