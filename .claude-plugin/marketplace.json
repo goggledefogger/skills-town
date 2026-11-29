@@ -80,7 +80,7 @@
     {
       "name": "gamepad-support",
       "source": "./skills/gamepad-support",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "license": "MIT",
       "description": "Guide a developer through adding cross-platform USB and Bluetooth gamepad support to any app or game: control mapping UX, minimalist open-source libraries, hardware quirks, and verification."
     }
