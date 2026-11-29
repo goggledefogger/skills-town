@@ -1088,7 +1088,7 @@ def run_pipeline(input_target: str, out_dir: Path, max_frames: int = 16, stage: 
     if frames_info.get("contact_sheet"):
         report_lines.extend([
             "## Visual Contact Sheet",
-            f"![Contact Sheet]({frames_info['contact_sheet']})",
+            f"![Contact Sheet]({os.path.relpath(frames_info['contact_sheet'], out_dir)})",
             "",
         ])
 
