@@ -1,5 +1,8 @@
 # What changed
 
+## 1.1.6
+Adds a picture of a real answer beside its sheet of still frames. Nothing else changed.
+
 ## 1.1.5
 The first answer now ends with key quotes and an offer to look at the picture. The report shows its folder starting with ~, and the skill no longer says it turns speech into text by itself.
 
