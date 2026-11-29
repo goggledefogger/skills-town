@@ -1,6 +1,6 @@
 ---
 name: scrappy-video-understanding
-description: "Understand any video or link (YouTube, Google Drive, Twitter/X, TikTok, Loom, Vimeo, direct URLs, or local files) using scrappy, progressive passes: fast metadata probe, instant subtitle harvesting, keyframe scene-change extraction, contact sheet storyboard generation, and audio speech transcription. Use when the user provides a video URL, drops a media file, or asks to understand/summarize/extract frames from a video."
+description: "Understand any video or link (YouTube, Google Drive, Twitter/X, TikTok, Loom, Vimeo, direct URLs, or local files) using scrappy, progressive passes: fast metadata probe, instant subtitle harvesting, keyframe scene-change extraction, contact sheet storyboard generation, and saving the audio when a video has no captions. Use when the user provides a video URL, drops a media file, or asks to understand/summarize/extract frames from a video."
 allowed-tools: [Read, Bash]
 ---
 
@@ -40,21 +40,11 @@ python3 .agents/skills/scrappy-video-understanding/scrappy_video.py "<url_or_pat
 ```
 This inspects the host hardware profile (Mac vs Raspberry Pi), extracts duration/codecs, and harvests subtitles/captions without downloading heavy video streams.
 
-### Step 2: Present the Concise Assessment & Split Recommendation
-Do not overwhelm the user with long text. Give a punchy, 3-bullet breakdown:
-1. **What we discovered locally**: (Duration, resolution, subtitles harvested or missing, and whether the local host is a Mac or edge Raspberry Pi).
-2. **Recommended Local vs Cloud Split**:
-   - **Local Execution**: Probing, zero-download subtitle harvesting, audio extraction, and visual 4x3 contact sheet generation (drastically cuts token usage and bandwidth).
-   - **Cloud AI (and which model)**:
-     - **A current Claude model**: If transcripts are present and the goal is analytical synthesis, architecture reasoning, code extraction, or editorial critique.
-     - **A current Gemini model with a long context window**: If the video is long (>30m) and needs native multimodal temporal grounding or direct video upload.
-     - **100% Local**: If privacy or offline operation is required (using local Qwen2.5-VL 3B + local Whisper on Mac; guarded on Pi).
-   - **Why**: Local extraction distills the video into high-signal artifacts (clean text + contact sheet) for free; Cloud AI performs deep synthesis without melting laptop memory or crashing a Raspberry Pi.
+### Step 2: Answer From the Captions
+When captions came back, the first reply is a 2 to 3 sentence summary, a short timeline with `[MM:SS]` stamps, then 2 to 4 key quotes in the speaker's exact words from `transcript.txt`, each with its `[MM:SS]`. Then END the reply with one plain offer and nothing after it, worded close to: "Want me to look at the picture too? I can make one sheet of still frames from across the video." Do not recite the hardware profile or the local versus cloud split the script prints unless the member asks. If there are no captions, say so in one line, make the same offer of still frames, and say the words would need a speech-to-text tool (point to Pass 4), never promise to transcribe.
 
-### Step 3: Ask Two Confirming Questions Before Saying Too Much
-Before escalating to deep processing or heavy downloading, ask:
-1. **Goal**: *"What's your primary goal with this video? (e.g. quick takeaway summary, timestamped chapter outline, exact code/slide transcription, or deep analytical critique?)"*
-2. **Tools & Privacy**: *"Do you prefer keeping this 100% local, or would you like me to feed the distilled transcript and contact sheet to Cloud AI (Claude / Gemini) for synthesis?"*
+### Step 3: On a Yes, Look at the Picture
+Run the `--quick` pass, show `contact_sheet.jpg` (in an `images` fence where the surface supports one, copying just that image into the notes folder if the surface only shows images from there), say in 2 or 3 lines what the pictures add to the captions, and name `report.html` as the page that reads on a phone. Ask what they are after only when the request is unclear, one question.
 
 ## Before sending the video anywhere
 
@@ -88,14 +78,14 @@ The tool runs in progressive tiers from cheapest/fastest to deepest:
    - **Uniform Interval Fallback**: Samples evenly across the timeline if scene cuts are sparse (e.g. talking heads, static presentations).
    - **Contact Sheet (Storyboard Grid)**: Renders a single 4x3 tiled overview image (`contact_sheet.jpg`). This enables you or the user to visually inspect the entire video in a single glance with minimal token overhead.
 
-4. **Pass 4: Audio Track Extraction & Speech Transcription**
+4. **Pass 4: Audio Track Extraction**
    - Extracts 16kHz mono audio (`audio_16k.mp3`) with ffmpeg.
    - The script stops there. If subtitles were unavailable and there is speech, you transcribe `audio_16k.mp3` with a local Whisper already on the machine (`whisper-ctranslate2`, `mlx_whisper` or `whisper`, which `--check` reports), or ask before sending the audio to a cloud model. If neither is possible, say so plainly.
 
 5. **Pass 5: Agent Synthesis & Delivery**
    - Presents an executive summary of what happened.
    - Links key chapters and timestamps.
-   - Displays the contact sheet in an `images` fence.
+   - On a yes to the offer, displays the contact sheet in an `images` fence.
    - Pulls out key quotes, action items, or code snippets shown on screen.
 
 ## Resourcefulness First: Leanest Pass First
@@ -233,8 +223,6 @@ python3 .agents/skills/scrappy-video-understanding/scrappy_video.py --register-t
 
 ## What to Show the User
 
-1. **Executive Summary**: 2-3 sentences on what the video covers, the author/speaker, and core thesis.
-2. **Visual Contact Sheet**: show the `contact_sheet.jpg` path the script printed (working files live in `~/.cache/scrappy-video/<slug>/`, never in the user's notes). If your surface can only show images from inside the notes folder, copy just that one image there.
-3. **Timeline & Chapters**: Bulleted list with `[MM:SS]` timestamps for key topic shifts.
-4. **Key Quotes / Transcripts**: Exact quotes where actionable advice, numbers, or decisions were made.
-5. **Path to Artifacts**: Point to the generated `report.html` (opens on a phone), `report.md`, `summary.json`, and extracted frames directory.
+1. **First reply** (from the captions): a 2 to 3 sentence summary, a short timeline with `[MM:SS]` stamps, 2 to 4 key quotes in the speaker's exact words with their stamps, then the offer to look at the picture. Nothing after the offer.
+2. **After a yes**: the contact sheet (`contact_sheet.jpg`, shown from `~/.cache/scrappy-video/<slug>/`, copying only that one image into the notes folder when the surface needs it), what the pictures add to the captions, and `report.html` as the page that opens on a phone. `report.md`, `summary.json` and the frames folder are there if asked.
+3. When you name a folder or file to the member, write it starting with `~` and never the full home path.

@@ -1,5 +1,8 @@
 # What changed
 
+## 1.1.5
+The first answer now ends with key quotes and an offer to look at the picture. The report shows its folder starting with ~, and the skill no longer says it turns speech into text by itself.
+
 ## 1.1.4
 A web link's quick look now always makes its sheet of still frames, and each link gets its own folder. Before, some YouTube links made no sheet and could show one left over from an earlier video.
 

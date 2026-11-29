@@ -382,6 +382,13 @@ def url_folder_name(url: str) -> str:
     return re.sub(r"^https?://(www\.)?", "", url).rstrip("/") or "web_video"
 
 
+def tilde(path) -> str:
+    """Show a path with the home folder as ~, for text a person reads"""
+    p = str(path)
+    home = str(Path.home())
+    return "~" + p[len(home):] if p == home or p.startswith(home + os.sep) else p
+
+
 def default_out_dir(slug: str) -> Path:
     """Working files go in the user cache, never into the folder the chat runs in"""
     base = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
@@ -1062,7 +1069,7 @@ def run_pipeline(input_target: str, out_dir: Path, max_frames: int = 16, stage: 
         f"# Video Understanding: {meta['title']}",
         "",
         "## Overview",
-        f"- **Source**: `{original}`",
+        f"- **Source**: `{tilde(original)}`",
         f"- **Duration**: {meta.get('duration_str', 'N/A')}",
         f"- **Resolution**: {meta.get('resolution', 'N/A')} ({meta.get('fps', 'N/A')} fps)",
         f"- **Video Codec**: {meta.get('video_codec', 'N/A')}, **Audio Codec**: {meta.get('audio_codec', 'N/A')}",
@@ -1081,7 +1088,7 @@ def run_pipeline(input_target: str, out_dir: Path, max_frames: int = 16, stage: 
     if frames_info.get("contact_sheet"):
         report_lines.extend([
             "## Visual Contact Sheet",
-            f"![Contact Sheet]({frames_info['contact_sheet']})",
+            f"![Contact Sheet]({os.path.relpath(frames_info['contact_sheet'], out_dir)})",
             "",
         ])
 
@@ -1093,7 +1100,7 @@ def run_pipeline(input_target: str, out_dir: Path, max_frames: int = 16, stage: 
             "```text",
             preview,
             "```",
-            f"*(Full transcript saved to `{subs['text_path']}`)*",
+            f"*(Full transcript saved to `{tilde(subs['text_path'])}`)*",
             "",
         ])
 
@@ -1122,7 +1129,7 @@ def render_report_html(summary: dict, source: str, out_dir: Path) -> str:
         "img{max-width:100%;height:auto}pre{white-space:pre-wrap;word-break:break-word}"
         "summary{cursor:pointer;font-weight:600}</style></head><body>",
         f"<h1>{e(str(meta.get('title')))}</h1>",
-        f"<p>Source: {e(source)}<br>Length: {e(str(meta.get('duration_str') or 'unknown'))}"
+        f"<p>Source: {e(tilde(source))}<br>Length: {e(str(meta.get('duration_str') or 'unknown'))}"
         f" &middot; Size: {e(str(meta.get('resolution') or 'audio only'))}</p>",
     ]
     if (out_dir / "contact_sheet.jpg").exists():
@@ -1143,7 +1150,7 @@ def render_report_html(summary: dict, source: str, out_dir: Path) -> str:
             rel = os.path.relpath(f, out_dir)
             out.append(f'<li><a href="{e(urllib.parse.quote(rel), quote=True)}">{e(rel)}</a></li>')
         out.append("</ul>")
-    out.append(f"<p>All the files are in {e(str(out_dir))}</p></body></html>")
+    out.append(f"<p>All the files are in {e(tilde(out_dir))}</p></body></html>")
     return "\n".join(out)
 
 
@@ -1251,6 +1258,7 @@ Today we are building an agent skill.
     profile = get_device_profile()
     assert isinstance(profile.get("is_constrained"), bool) and profile.get("limits")
     assert url_folder_name("https://www.youtube.com/watch?v=aaa") != url_folder_name("https://www.youtube.com/watch?v=bbb")
+    assert tilde(Path.home() / "x" / "y") == "~/x/y" and tilde("/etc/hosts") == "/etc/hosts"
     print("selftest: PASSED")
     return 0
 
