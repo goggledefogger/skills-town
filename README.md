@@ -55,6 +55,7 @@ Or add as a Claude Code plugin marketplace:
 | [scrappy-video-understanding](skills/scrappy-video-understanding/) | Scrappy multi-pass video understanding: takes any video link or file, grabs keyframes and contact sheets, pulls audio/subtitles, and explains what happened. |
 | [astrohuh](skills/astrohuh/) | Something in Astrolabe made you go huh? Point at it, and AstroHuh drafts a GitHub issue for Dan and Danny to read, with one approval to file. |
 | [skill-forge](skills/skill-forge/) | Turn something you keep doing by hand into a skill with its own button. Skill Forge skims your open Astrolabe chats, offers about 3 ideas, and makes the one you pick. |
+| [gamepad-support](skills/gamepad-support/) | Guide a developer through adding cross-platform USB and Bluetooth gamepad support to any app or game: control mapping UX, minimalist open-source libraries, hardware quirks, and verification. |
 
 ## The audit gate
 
