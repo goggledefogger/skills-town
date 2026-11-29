@@ -1,5 +1,8 @@
 # What changed
 
+## 1.1.3
+A new picture: one plain gamepad with what each control does, and the same action shown as generic, Xbox, PlayStation, Nintendo and keyboard prompts. Nothing changes in how the skill works.
+
 ## 1.1.2
 Now treats PC as a first-class home, not only consoles. A plain PC gamepad gets generic prompts that mark the button's position, Steam Deck and Steam Controller get their own, and keyboard and mouse hints get the same care as the pad prompts.
 
