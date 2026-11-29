@@ -46,6 +46,21 @@ Pick from these by app type. Leave a control unbound rather than inventing a use
 
 **Confirm and cancel.** Positional mapping means button 0 is the bottom button on every pad, which is labelled `B` on Nintendo controllers. Nintendo players expect the right button (`A`) to confirm. Default to bottom = confirm, offer a **Swap confirm/cancel** setting, and make every prompt follow the current setting. On native SDL3, read `SDL_GetGamepadType` and `SDL_GetGamepadButtonLabel` instead of guessing from the device name.
 
+### Free-camera movement styles
+
+An app where the player moves a free camera through 3D space (a model viewer, a map, a flythrough, a spectator camera) should offer two styles and a saved setting to switch between them:
+
+- **Level flight:** left stick moves on the horizontal plane wherever the camera points, right stick looks, and height is its own control (one trigger down, the other up). Good for inspecting. It is steady and predictable, and the camera never drifts up or down by accident.
+- **Fly where you look:** right stick aims, and left stick moves along the full aim direction including pitch, so looking up and pushing forward rises. Everything is on the two sticks. This is the first-person spectator or noclip feel. Keep the triggers as a straight up and down nudge so no control is lost when switching.
+
+Rules for both:
+
+- Pick the default by what the app is for (level flight for inspecting, fly where you look for exploring) and say which one you picked.
+- Make it a setting next to invert Y, saved like the other pad settings, and switchable without a reload. Show the current style in the on-screen hints.
+- Strafe stays horizontal, along the camera's right vector, in both styles.
+- Keep speed the same in both so switching does not feel like a speed change.
+- A walking mode on a floor stays level in either style. The setting only applies to free flight.
+
 ### Control mapping UX checklist
 
 Design these alongside the input code, scaled to the app's weight:
@@ -93,7 +108,7 @@ Read `references/cross-platform-quirks.md` and apply every item that fits the ta
 2. **Test without a controller:**
    - Web: stub `navigator.getGamepads()` in a unit test or a headless browser run (recipe in `references/cross-platform-quirks.md`).
    - Other stacks: test the input-shaping and action-mapping functions directly with fake axis and button values.
-   - Cover: connect and family detection, prompts switching both ways, deadzone and curve, one action per press, a non-standard trigger and hat-switch pad, and disconnect/blur resetting motion.
+   - Cover: connect and family detection, prompts switching both ways, deadzone and curve, one action per press, a non-standard trigger and hat-switch pad, disconnect/blur resetting motion, and for a free camera both movement styles (same stick input with a pitched camera: the vertical component is zero in level flight and non-zero in fly where you look).
 3. **With a real controller:** a 30-second check. Pair over Bluetooth or plug in USB, press a face button to wake the API, then try the sticks, triggers, D-pad, a toggle, menu navigation, and a disconnect.
 
 ## Done
