@@ -618,8 +618,6 @@ def find_youtube_transcript_runner() -> Optional[Path]:
     candidates = [
         Path.home() / ".claude" / "skills" / "youtube-transcript" / "run.sh",
         Path.home() / ".agents" / "skills" / "youtube-transcript" / "run.sh",
-        Path.home() / "Source" / "claude-skills" / "skills" / "youtube-transcript" / "run.sh",
-        Path.home() / "Source" / "skills" / "youtube-transcript" / "run.sh",
     ]
     for c in candidates:
         if c.exists() and os.access(c, os.X_OK):
