@@ -1,5 +1,8 @@
 # What changed
 
+## 1.1.4
+A web link's quick look now always makes its sheet of still frames, and each link gets its own folder. Before, some YouTube links made no sheet and could show one left over from an earlier video.
+
 ## 1.1.3
 The skill's own guide now says plainly what the script does: it saves the audio of a video with no captions and leaves the transcribing to your assistant, and YouTube captions work with or without the separate transcript skill. Credits PySceneDetect by name.
 

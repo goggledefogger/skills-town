@@ -377,6 +377,11 @@ def ytdlp_cmd():
     return None
 
 
+def url_folder_name(url: str) -> str:
+    """A folder name per link, so a second link never reuses the first one's files."""
+    return re.sub(r"^https?://(www\.)?", "", url).rstrip("/") or "web_video"
+
+
 def default_out_dir(slug: str) -> Path:
     """Working files go in the user cache, never into the folder the chat runs in"""
     base = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
@@ -984,6 +989,8 @@ def run_pipeline(input_target: str, out_dir: Path, max_frames: int = 16, stage: 
             *ytdlp,
             "-f", f"bestvideo[height<={max_h}]+bestaudio/best[height<={max_h}]/best",
             "-o", str(download_target),
+            # without these yt-dlp names a webm merge source_stream.mp4.webm
+            "--merge-output-format", "mp4", "--remux-video", "mp4",
             "--no-warnings",
             input_target,
         ]
@@ -1006,7 +1013,10 @@ def run_pipeline(input_target: str, out_dir: Path, max_frames: int = 16, stage: 
                 "-frames:v", "1",
                 str(contact_sheet),
             ]
-            subprocess.run(cmd_tile, capture_output=True, text=True)
+            contact_sheet.unlink(missing_ok=True)
+            tile = subprocess.run(cmd_tile, capture_output=True, text=True)
+            if not contact_sheet.exists():
+                print("      No contact sheet: " + ((tile.stderr.strip().splitlines() or ["ffmpeg made no image"])[-1]))
             frames_info = {
                 "frames_dir": str(out_dir),
                 "frame_count": 12 if contact_sheet.exists() else 0,
@@ -1240,6 +1250,7 @@ Today we are building an agent skill.
 
     profile = get_device_profile()
     assert isinstance(profile.get("is_constrained"), bool) and profile.get("limits")
+    assert url_folder_name("https://www.youtube.com/watch?v=aaa") != url_folder_name("https://www.youtube.com/watch?v=bbb")
     print("selftest: PASSED")
     return 0
 
@@ -1300,8 +1311,13 @@ def main():
         out_path = Path(args.out)
     else:
         ref = github_release_ref(args.input) if is_url(args.input) else None
-        name = Path(ref["file"]).stem if ref and ref.get("file") else "web_video"
-        slug = re.sub(r"[^a-zA-Z0-9_-]", "_", name if is_url(args.input) else Path(args.input).stem)[:32]
+        clean = lambda n: re.sub(r"[^a-zA-Z0-9_-]", "_", n)
+        if ref and ref.get("file"):
+            slug = clean(Path(ref["file"]).stem)[:32]
+        elif is_url(args.input):
+            slug = clean(url_folder_name(args.input))[-32:]  # the tail carries the video id
+        else:
+            slug = clean(Path(args.input).stem)[:32]
         out_path = default_out_dir(slug)
 
     try:
